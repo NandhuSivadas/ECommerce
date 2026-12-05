@@ -1,6 +1,7 @@
 import prisma from "../../config/prisma.js";
 import fs from "fs";
 import path from "path";
+import os from "os";
 import { fileURLToPath } from "url";
 import bcrypt from "bcrypt";
 import { normalizeTextileRole, TEXTILE_ROLE_ACCESS } from "../../config/textileRoles.js";
@@ -8,27 +9,39 @@ import { validatePhoneNumber, cleanPhoneNumber } from "../../utils/phoneValidato
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_DIR = path.join(__dirname, "../../../data/textile");
+const BUNDLED_DATA_DIR = path.join(__dirname, "../../../data/textile");
+const isVercel = Boolean(process.env.VERCEL);
+const WRITABLE_DATA_DIR = isVercel
+  ? path.join(os.tmpdir(), "data", "textile")
+  : BUNDLED_DATA_DIR;
 
-// Ensure tenant data directory exists
+// Ensure writable tenant data directory exists
 const ensureDataDir = () => {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!fs.existsSync(WRITABLE_DATA_DIR)) {
+    fs.mkdirSync(WRITABLE_DATA_DIR, { recursive: true });
   }
+};
+
+const getTenantFileName = (companyId, entity) => {
+  const safeId = (companyId || "default_company").replace(/[^a-zA-Z0-9_-]/g, "_");
+  return `${safeId}_${entity}.json`;
 };
 
 const getTenantFilePath = (companyId, entity) => {
   ensureDataDir();
-  const safeId = (companyId || "default_company").replace(/[^a-zA-Z0-9_-]/g, "_");
-  return path.join(DATA_DIR, `${safeId}_${entity}.json`);
+  return path.join(WRITABLE_DATA_DIR, getTenantFileName(companyId, entity));
 };
 
 const readTenantData = (companyId, entity, defaultValue = []) => {
   try {
-    const filePath = getTenantFilePath(companyId, entity);
-    if (fs.existsSync(filePath)) {
-      const content = fs.readFileSync(filePath, "utf-8");
-      return JSON.parse(content);
+    const fileName = getTenantFileName(companyId, entity);
+    const writablePath = path.join(WRITABLE_DATA_DIR, fileName);
+    if (fs.existsSync(writablePath)) {
+      return JSON.parse(fs.readFileSync(writablePath, "utf-8"));
+    }
+    const bundledPath = path.join(BUNDLED_DATA_DIR, fileName);
+    if (fs.existsSync(bundledPath)) {
+      return JSON.parse(fs.readFileSync(bundledPath, "utf-8"));
     }
   } catch (err) {
     console.error(`Error reading tenant data for ${entity}:`, err);

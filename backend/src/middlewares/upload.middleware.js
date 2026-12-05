@@ -1,9 +1,23 @@
 import multer from "multer";
 import path from "path";
+import fs from "fs";
+import os from "os";
+
+const isVercel = Boolean(process.env.VERCEL);
+const uploadPath = isVercel
+  ? path.join(os.tmpdir(), "uploads")
+  : path.join("src", "uploads");
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, "src/uploads");
+    try {
+      if (!fs.existsSync(uploadPath)) {
+        fs.mkdirSync(uploadPath, { recursive: true });
+      }
+      cb(null, uploadPath);
+    } catch (err) {
+      cb(err);
+    }
   },
 
   filename: (req, file, cb) => {

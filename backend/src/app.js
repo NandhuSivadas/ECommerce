@@ -5,6 +5,7 @@ import compression from "compression";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import path from "path";
+import os from "os";
 import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -130,6 +131,7 @@ app.use(
 
     next();
   },
+  ...(process.env.VERCEL ? [express.static(path.join(os.tmpdir(), "uploads"))] : []),
   express.static(path.join(__dirname, "uploads"))
 );
 

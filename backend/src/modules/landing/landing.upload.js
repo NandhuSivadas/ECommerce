@@ -1,17 +1,27 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import os from "os";
 
-const uploadPath = "src/uploads/landingpageimage";
+const isVercel = Boolean(process.env.VERCEL);
+const uploadPath = isVercel
+  ? path.join(os.tmpdir(), "uploads", "landingpageimage")
+  : path.join("src", "uploads", "landingpageimage");
 
-// Create upload directory
-if (!fs.existsSync(uploadPath)) {
-  fs.mkdirSync(uploadPath, { recursive: true });
-}
+const ensureUploadDir = () => {
+  if (!fs.existsSync(uploadPath)) {
+    fs.mkdirSync(uploadPath, { recursive: true });
+  }
+};
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, uploadPath);
+    try {
+      ensureUploadDir();
+      cb(null, uploadPath);
+    } catch (err) {
+      cb(err);
+    }
   },
 
   filename: (req, file, cb) => {
